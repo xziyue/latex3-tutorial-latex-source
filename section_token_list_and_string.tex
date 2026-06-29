@@ -55,7 +55,7 @@ In \cref{ex:tl-ops}, we store each student name twice in \inltex|\l_student_db_t
 \inltex|\l_student_all_tl| stores the name of all students, joined by commas, which is used by \inltex|\GetAllStudentName|. 
 Every time \inltex|\AddStudent| is called, the new student name will be inserted into the two token lists.
 When inserting into \inltex|\l_student_all_tl|, there is no need to prepend comma for the first name.
-This behavior can be achieved by using the condition statement \inltex|\tl_if_empty:NTF|, where the first argument is the token list variable, the second argument is the code to execute if the token list is empty, and the third argument is the code to execute if the token list is not empty.
+This behavior can be achieved by using the conditional statement \inltex|\tl_if_empty:NTF|, where the first argument is the token list variable, the second argument is the code to execute if the token list is empty, and the third argument is the code to execute if the token list is not empty.
 Notice that the student name is surrounded with curly braces when inserting into \inltex|\l_student_db_tl|, which effectively encapsulates each student name inside a group. 
 When calling \inltex|\tl_item:Nn|, the entire group will be returned, which allows one to retrieve the entire student name.
 
@@ -75,7 +75,7 @@ In \cref{ex:diff-tl-string}, we created two token list variables \inltex|\l_my_a
 The difference is that values are assigned to \inltex|\l_my_a_tl| using token list assignment function \inltex|\tl_set:Nn|, while values are assigned to \inltex|\l_my_b_tl| using string assignment function \inltex|\str_set:Nn|.
 In the output, it can be seen that the comnand \inltex|\LaTeX{}| is expanded in \inltex|\l_my_a_tl|, but not expanded in \inltex|\l_my_b_tl|.
 This shows that the string assignment function will attempt to keep the content as is without any further processing.
-\textbf{However, because of implementation details of \LaTeX{}, the values assignment to string variables may not be exactly the same as input.}
+\textbf{However, because of low-level details of \LaTeX{}, the values assigned to string variables may not be exactly the same as input.}
 For example, one can notice there is an extra space between X and ! in the output of \inltex|\l_my_b_tl|.
 
 In \LaTeX{}, extra care is needed when comparing token lists.
