@@ -221,6 +221,16 @@
     \SetBoolFalse\CurrentExampleNoTitle
     \SetLstRefLabel{}
 
+    %%%%%%%% clean up: remove duplicate macro definitions
+
+    \cs_if_exist:NT \l_my_test_tl
+    {
+        Trying to remove
+        \cs_undefine:N \l_my_test_tl
+    }
+
+    %%%%%%%%
+
     \clist_map_inline:nn {#1}
     {
         \str_set:Nx \l_latex_example_tmpa_tl { \tl_trim_spaces:n {##1} }
