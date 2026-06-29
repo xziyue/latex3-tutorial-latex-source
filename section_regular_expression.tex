@@ -1,0 +1,202 @@
+\section{Regular Expressions}
+
+Regular expression\footnote{\url{https://en.wikipedia.org/wiki/Regular\_expression}} is a powerful tool for pattern matching in text documents.
+In \LTT{}, the \texttt{l3regex} module provides limited support for standard regular expression syntax.
+These are some of the frequently used functions in \texttt{l3regex}:
+
+\begin{itemize}
+  \item \inltex|\regex_new:N|: creates new regular expression variable
+  \item \inltex|\regex_set:Nn|: set the content of a regular expression variable
+  \item All of the following functions take either a raw regular expression or regular expression variable as the first argument. Raw regular expressions surrounded by braces require compilation before use. The \inltex|\regex_set:Nn| function will apply both compilation and storage. Therefore, for a regular expression used multiple times, saving it in a variable may save some time.
+  \item \inltex|\regex_match:nnTF|: match a string based on the regular expression and execute \texttt{T}/\texttt{F} code based on the outcome
+  \item \inltex|\regex_count:nnN|: count the number of matches and store the result in an integer variable
+  \item \inltex|\regex_extract_once:nnN|: extract the first match in the string and store it in a token list variable
+  \item \inltex|\regex_extract_all:nnN|: extract all matches in the string and store them in a sequence
+  \item \inltex|\regex_split:nnN|: split the string based on the regular expression and save the result in a sequence
+  \item \inltex|\regex_replace_once:nnN|: replace the first match
+  \item \inltex|\regex_replace_all:nnN|: replace all matches
+\end{itemize}
+
+To allow interaction with \LT{}, the syntax of \texttt{l3regex} is slightly different from the standard.
+For more details, please see \LTT{} documentation \cite{l3interface}.
+
+
+\subsection{Check if a Character is Chinese}
+
+\begin{latexsample}[examplelabel={ex:regex-chn},exampletitle={Check if a Character is Chinese}]
+\ExplSyntaxOn
+% create and compile regex
+\regex_new:N \l_chn_regex
+% the regular expression for Chinese characters
+\regex_set:Nn \l_chn_regex {[\x{3400}-\x{9FBF}]}
+
+\cs_set:Npn \my_is_chn:n #1 {
+  % store #1 as string
+  \str_set:Nn \l_tmpa_str {#1}
+  % clear result queue
+  \seq_clear:N \l_tmpa_seq
+  % traverse the string
+  \str_map_inline:Nn \l_tmpa_str {
+      % check if the string matches \l_chn_regex
+      \regex_match:NnTF \l_chn_regex {##1} {
+          % if so, output Y
+          \seq_put_right:Nn \l_tmpa_seq {Y}
+      } {
+          % otherwise, output N
+          \seq_put_right:Nn \l_tmpa_seq {N}
+      }
+  }
+  % show all contents in the queue, separated by white space
+  \seq_use:Nn \l_tmpa_seq {\space}
+}
+
+% Y N Y N
+\par\my_is_chn:n {中文ab测试}
+% N N N N N N N Y Y Y
+\par\my_is_chn:n {바탕체ヒラギノ細明體}
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent In \cref{ex:regex-chn}, we use a regular expression to match characters in the Unicode range of common Chinese characters (U+3400 to U+9FBF).
+The \inltex|\regex_match:NnTF| function checks each character and outputs \texttt{Y} or \texttt{N} accordingly.
+
+
+\subsection{Substitute a Command with Another}
+
+In the following example, all occurrences of \inltex|\cmda| are replaced by \inltex|\cmdb|.
+This example makes use of \texttt{l3regex}'s special syntax for matching control sequences.
+
+\begin{latexsample}[examplelabel={ex:regex-substitute},exampletitle={Substitute a Command with Another}]
+\newcommand{\cmda}[1]{(#1)}
+\newcommand{\cmdb}[1]{>[#1]}
+\ExplSyntaxOn
+\tl_set:Nn \l_tmpa_tl {\cmda{X}~\cmdb{Y}}
+\par\tl_use:N \l_tmpa_tl % (X) [Y]
+% \c will capture command names
+\regex_replace_all:nnN {\c{cmda}} {\c{cmdb}} \l_tmpa_tl
+\par \tl_use:N \l_tmpa_tl % [X] [Y]
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent In \cref{ex:regex-substitute}, the \inltex|\c| escape sequence in \texttt{l3regex} matches control sequence names.
+This allows us to replace all occurrences of one command with another within a token list.
+
+
+\subsection{Generate TikZ Picture Based on a Template}
+
+Regular expressions can be used to fill templates.
+In this example, we create a template for TikZ nodes and use regular expressions to fill in the style, name, position, and content of each node.
+
+\begin{latexsample}[examplelabel={ex:regex-tikz-template},exampletitle={Generate TikZ Picture Based on a Template}]
+\tikzset{
+  mynode/.style={
+    outer sep=0pt
+  }
+}
+
+\ExplSyntaxOn
+% this is the template of each node
+% which we will fill with regular expressions
+\tl_new:N \l_template_tl
+\tl_set:Nn \l_template_tl {
+  \node[mynode,@1] (@2) at (@3) {@4}; 
+}
+
+% counts the total number of nodes
+\int_new:N \l_node_counter_int
+\int_gset:Nn \l_node_counter_int {0}
+
+% #1: style
+% #2: angle
+% #3: content
+\cs_set:Npn \my_draw_node:nnn #1#2#3 {
+  % set our working variable
+  \tl_set_eq:NN \l_tmpa_tl \l_template_tl
+  % fill style
+  \regex_replace_once:nnN {@1} {#1} \l_tmpa_tl
+  
+  % increment counter
+  \int_gincr:N \l_node_counter_int
+  % store the name of new node in \l_tmpb_tl
+  % node name is generated with \int_to_alph:n
+  \tl_set:Nx \l_tmpb_tl {\int_to_alph:n {\l_node_counter_int}}
+  % fill node name
+  % use \u to replace with the content of a token list
+  \regex_replace_once:nnN {@2} {\u{l_tmpb_tl}} \l_tmpa_tl
+  
+  % calculate the position of the node based on angle
+  \tl_set:Nx \l_tmpb_tl {
+    \fp_eval:n {3 * cos(#2 * \c_one_degree_fp)}, 
+    \fp_eval:n {3 * sin(#2 * \c_one_degree_fp)}
+  }
+  % fill position
+  \regex_replace_once:nnN {@3} {\u{l_tmpb_tl}} \l_tmpa_tl
+  
+  % fill content
+  \regex_replace_once:nnN {@4} {#3} \l_tmpa_tl
+  
+  % output result
+  \tl_use:N \l_tmpa_tl
+}
+
+\begin{tikzpicture}
+\my_draw_node:nnn {circle,draw}{200}{L}
+\my_draw_node:nnn {draw}{160}{A}
+\my_draw_node:nnn {circle,draw}{120}{T}
+\my_draw_node:nnn {draw}{80}{E}
+\my_draw_node:nnn {circle,draw}{40}{X}
+\my_draw_node:nnn {draw}{0}{3}
+
+\draw (a)--(b)--(c)--(d)--(e)--(f)--(a);
+\end{tikzpicture}
+
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent In \cref{ex:regex-tikz-template}, we define a template \inltex|\l_template_tl| with placeholders \texttt{@1}, \texttt{@2}, \texttt{@3}, and \texttt{@4}.
+The \inltex|\my_draw_node:nnn| function uses \inltex|\regex_replace_once:nnN| to fill each placeholder.
+Note the use of \inltex|\u{l\_tmpb\_tl}| in the replacement string, which is \texttt{l3regex} syntax that substitutes the content of a token list variable.
+The \inltex|\int_to_alph:n| function generates alphabetic node names (a, b, c, \ldots), which are then used to connect the nodes with lines.
+
+
+\subsection{Processing Multi-Line Text}
+
+We can use regular expressions and the \texttt{xparse} package to process multi-line text.
+In this example, we try to implement a code listing command with line numbering.
+If we use \texttt{+v} argument specification in \inltex|\NewDocumentCommand|, the argument will be captured as multi-line verbatim.
+Once the argument is captured as \texttt{\#1}, we use \inltex|\regex_split:nnN {\textbackslash{}\^M} {#1} \textbackslash{}l\_tmpa\_seq| to split it into multiple lines and save each line in \inltex|\l_tmpa_seq|.
+The \inltex|\^M| notation means the carriage return character (ASCII code 13); more details about the \texttt{\^\^} notation can be found online.\footnote{\url{https://tex.stackexchange.com/questions/62725/}}
+
+\begin{latexsample}[examplelabel={ex:regex-multiline},exampletitle={Processing Multi-Line Text}]
+\ExplSyntaxOn
+\NewDocumentCommand{\numberedtext}{+v}{
+    \regex_split:nnN {\^^M} {#1} \l_tmpa_seq % split into lines
+    \int_set:Nn \l_tmpa_int {1} % line number variable
+    \seq_map_inline:Nn \l_tmpa_seq {
+        \par
+        \group_begin: % we want to limit \ttfamily in this group
+        \int_use:N \l_tmpa_int \ttfamily \  % extra space between line number and content
+        \tl_to_str:n {##1} % convert content into string
+        \group_end:
+        \int_incr:N \l_tmpa_int % increment line number counter
+    }
+}
+\ExplSyntaxOff
+
+\numberedtext{\NewDocumentCommand{\numberedtext}{+v}{
+    \regex_split:nnN {\^^M} {#1} \l_tmpa_seq
+    \int_set:Nn \l_tmpa_int {1}
+    \seq_map_inline:Nn \l_tmpa_seq {
+        \par
+        \group_begin:
+        \int_use:N \l_tmpa_int \ttfamily \ 
+        \tl_to_str:n {##1}
+        \group_end:
+        \int_incr:N \l_tmpa_int
+    }
+}}
+\end{latexsample}
+
+\noindent In \cref{ex:regex-multiline}, the \texttt{+v} argument specifier captures the input verbatim (preserving spaces, line breaks, and special characters).
+We then split the captured text at carriage return characters and output each line with a line number.
+The \inltex|\tl_to_str:n| function converts the content to a string, ensuring that commands are displayed as-is rather than being executed.

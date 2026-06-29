@@ -1,0 +1,90 @@
+\section{File I/O}
+
+In \LTT{}, the APIs of file operations are standardized.
+
+\noindent \textbf{File reading:}
+\begin{itemize}
+  \item \inltex|\ior_new:N|: create new I/O read variable
+  \item \inltex|\ior_open:Nn|: open file for reading
+  \item \inltex|\ior_close:N|: close file
+  \item \inltex|\ior_get:NN|: read one line or a complete group as token list
+  \item \inltex|\ior_str_get:NN|: read one line as string
+  \item \inltex|\ior_map_inline:Nn|: traverse file as token list
+  \item \inltex|\ior_str_map_inline:Nn|: traverse file as string
+  \item \inltex|\ior_if_eof_p:N|: check if the tail of a file is reached
+\end{itemize}
+
+\noindent \textbf{File writing:}
+\begin{itemize}
+  \item \inltex|\iow_new:N|: create new I/O write variable
+  \item \inltex|\iow_open:Nn|: open file for writing
+  \item \inltex|\iow_close:N|: close file
+  \item \inltex|\iow_now:Nn|: immediately write content into the file, followed by a line break
+  \item \inltex|\iow_newline:|: line break function---this function must be expanded in order to take effect (e.g.~\inltex|\iow_now:Nx \textbackslash{}l\_tmpa\_iow \{\textbackslash{}iow\_newline:\}|; if the second argument has type \inlpl|n|, nothing will happen)
+\end{itemize}
+
+
+\subsection{Writing to a File}
+
+\begin{latexsample}[examplelabel={ex:file-write},exampletitle={Writing to a File}]
+\ExplSyntaxOn
+\iow_open:Nn \g_tmpa_iow {testfile1.txt}
+\iow_now:Nx \g_tmpa_iow {hello\iow_newline: world}
+\iow_close:N \g_tmpa_iow
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent The content of \texttt{testfile1.txt}:
+\begin{verbatim}
+hello
+world
+\end{verbatim}
+
+\noindent In \cref{ex:file-write}, we open a file for writing using \inltex|\iow_open:Nn|, write two lines using \inltex|\iow_now:Nx| with \inltex|\iow_newline:| for line breaks, and then close the file.
+Note the use of \texttt{:Nx} variant: \inltex|\iow_newline:| must be expanded to take effect, so the \texttt{x}-type argument expansion is required.
+
+
+\subsection{Reading and Parsing Comma-Separated File}
+
+In the following example, we store a series of decimal numbers in a comma-separated file.
+Then, we read the file and calculate the sum of all numbers.
+
+\begin{latexsample}[examplelabel={ex:file-read-parse},exampletitle={Reading and Parsing a Comma-Separated File}]
+\ExplSyntaxOn
+% write numbers to testfile2.txt
+\iow_open:Nn \g_tmpa_iow {testfile2.txt}
+\iow_now:Nx \g_tmpa_iow {1.2,2.6,3.7,4.9,5.0,6.5,7.4,8.2,9.4,10.8}
+\iow_close:N \g_tmpa_iow
+
+% open file for reading
+\ior_open:Nn \g_tmpa_ior {testfile2.txt}
+% get the first line
+\ior_str_get:NN \g_tmpa_ior \l_tmpa_str
+% create function variant
+\cs_generate_variant:Nn \regex_split:nnN {nVN}
+% split the line into a queue with regular expression
+\regex_split:nVN {,} \l_tmpa_str \l_tmpa_seq
+
+% initialize the sum variable
+\fp_set:Nn \l_tmpa_fp {0.0}
+% traverse the queue
+\seq_map_inline:Nn \l_tmpa_seq {
+  % sum the numbers
+  \fp_add:Nn \l_tmpa_fp {#1}
+}
+
+% show result in math mode
+$\seq_use:Nn \l_tmpa_seq {+} = \fp_use:N \l_tmpa_fp$
+% close file
+\ior_close:N \g_tmpa_ior
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent The output of \cref{ex:file-read-parse} is:
+\begin{verbatim}
+1.2+2.6+3.7+4.9+5.0+6.5+7.4+8.2+9.4+10.8=59.7
+\end{verbatim}
+
+\noindent In \cref{ex:file-read-parse}, we first write a line of comma-separated numbers to a file.
+Then, we open the file for reading, retrieve the first line as a string using \inltex|\ior_str_get:NN|, split it by commas using \inltex|\regex_split:nVN| (a variant generated with \inltex|\cs_generate_variant:Nn|), iterate over the resulting sequence, and sum the numbers using \inltex|\fp_add:Nn|.
+Finally, we output the expression in math mode using \inltex|\seq_use:Nn|.

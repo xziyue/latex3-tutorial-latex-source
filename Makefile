@@ -1,6 +1,6 @@
 TEXBIN=latexmk
 TEX_SRC=main.tex
-TEX_BUILD_CMD=$(TEXBIN) -synctex=1 -interaction=nonstopmode -file-line-error -pdf $(TEX_SRC) -f
+TEX_BUILD_CMD=$(TEXBIN) -synctex=1 -interaction=nonstopmode -file-line-error -xelatex $(TEX_SRC) -f
 
 .DEFAULT_GOAL:=build
 

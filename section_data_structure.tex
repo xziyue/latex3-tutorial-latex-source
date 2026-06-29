@@ -1,0 +1,304 @@
+\section{Data Structures}
+
+\LTT{} provides several data structures for organizing and manipulating data.
+In this section, we introduce sequences (queues), comma-separated lists, and property lists (dictionaries).
+
+
+\subsection{Sequence (Queue)}
+
+Queues are essential in the implementation of many algorithms.
+Hence, \LTT{} provides its queue implementation: \texttt{l3seq}.
+
+\begin{latexsample}[examplelabel={ex:seq-basic},exampletitle={Basic Sequence (Queue) Operations}]
+\ExplSyntaxOn
+% create new queue
+\seq_new:N \l_my_seq
+% empty queue
+\seq_clear:N \l_my_seq
+% push right into queue
+\seq_put_right:Nn \l_my_seq {hello}
+\seq_put_right:Nn \l_my_seq {world}
+% join elements with '-' and output the result
+\seq_use:Nn \l_my_seq {-} % hello-world
+% get the length of queue
+\seq_count:N \l_my_seq % 2
+% pop the rightmost item and store it in \l_tmpa_tl
+\seq_pop_right:NN \l_my_seq \l_tmpa_tl
+% get the 1st item in the queue
+\seq_item:Nn \l_my_seq {1}
+% traverse items in queue
+% similar functions include \seq_map_inline:
+% and \seq_map_function:
+\seq_map_inline:Nn \l_my_seq {
+    #1
+}
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent We call the \texttt{l3seq} container ``queue'' or ``sequence'' instead of ``array'' or ``list''.
+One of the reasons for this is that index access is \emph{read only}: one can only access items with \inltex|\seq_item:Nn|, but it is still impossible to modify an item based on index.
+However, if one wants to create a sequence of integer or floating point numbers, it is possible to take advantage of \texttt{l3intarray} or \texttt{l3fparray}, which allows index-based assignment.
+As it will be discussed later, they possess some other desirable qualities.
+
+
+\subsubsection{Student Management System}
+
+Here is an implementation of the student management system using sequences.
+
+\begin{latexsample}[examplelabel={ex:student-mgmt-seq},exampletitle={Student Management System with Sequences}]
+\ExplSyntaxOn
+% a queue that stores student names
+\seq_new:N \l_student_seq
+\newcommand{\student}[1]{
+  #1% outputs student name
+  % push student name to the right
+  \seq_put_right:Nn \l_student_seq {#1}
+}
+\newcommand{\allstudent}{
+  % join elements in the queue with comma
+  % and then output the result
+  \seq_use:Nn \l_student_seq {,~}
+}
+\newcommand{\thestudent}[1]{
+  % outputs the #1-th element in the queue
+  \seq_item:Nn \l_student_seq {#1}
+}
+\ExplSyntaxOff
+
+% John and Lisa and David and Emily
+\student{John} and \student{Lisa} and \student{David} and \student{Emily}
+
+% John, Lisa, David, Emily
+\par\allstudent
+
+% Emily and David and Lisa and John
+\par\thestudent{4} and \thestudent{3} and \thestudent{2} and \thestudent{1}
+\end{latexsample}
+
+\noindent Compared to the token list based implementation in \cref{ex:student-mgmt-int}, the sequence-based approach in \cref{ex:student-mgmt-seq} uses \inltex|\seq_put_right:Nn| to append elements and \inltex|\seq_use:Nn| to join elements with a separator, which is more concise.
+
+
+\subsubsection{Bracket Matching}
+
+We use a sequence as a stack to implement bracket matching.
+
+\begin{latexsample}[examplelabel={ex:bracket-match},exampletitle={Bracket Matching}]
+\ExplSyntaxOn
+\cs_set:Npn \my_paren_match:n #1 {
+  % convert #1 into string
+  \str_set:Nn \l_tmpa_str {#1}
+  % clear working queue
+  \seq_clear:N \l_tmpa_seq
+  % boolean variable to be set true if parentheses does not match
+  \bool_set_false:N \l_tmpa_bool
+  \str_map_inline:Nn \l_tmpa_str {
+      % \str_case:nn is like the "switch" statement in C
+      \str_case:nn {##1} {
+          % ------
+          % for left brackets, simply push them into the queue
+          {(} {
+              \seq_put_right:Nn \l_tmpa_seq {(}
+          }
+          {[} {
+              \seq_put_right:Nn \l_tmpa_seq {[}
+          }
+          % ------
+          % ------
+          % more work needs to be done for right brackets
+          {)} {
+              % pop the rightmost element and store it in \l_tmpb_str
+              \seq_pop_right:NN \l_tmpa_seq \l_tmpb_str
+              % compare it with left round bracket
+              % notice that the first argument is passed by value
+              \str_if_eq:VnF \l_tmpb_str {(} {
+                  % this is executed only when equality does not hold
+                  % set "not match" to be true
+                  \bool_set_true:N \l_tmpa_bool
+                  % exits current loop
+                  \str_map_break:
+              }
+          }
+          {]} {
+              \seq_pop_right:NN \l_tmpa_seq \l_tmpb_str
+              \str_if_eq:VnF \l_tmpb_str {[} {
+                  \bool_set_true:N \l_tmpa_bool
+                  \str_map_break:
+              }
+          }
+          % ------
+      }
+  }
+  % see if "not match" is true
+  \bool_if:NTF \l_tmpa_bool {Not~Match} {
+      % see if the working queue is empty
+      \seq_if_empty:NTF \l_tmpa_seq {Match} {Not~Match}
+  }
+}
+\par\my_paren_match:n {()()} % Match
+\par\my_paren_match:n {([content()])()[]} % Match
+\par\my_paren_match:n {([content())()[]} % Not Match
+\par\my_paren_match:n {([content()])()[} % Not Match
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent In \cref{ex:bracket-match}, we implement a bracket matching algorithm using a sequence as a stack.
+The \inltex|\str_case:nn| function acts like a \texttt{switch} statement: it matches the first argument against each case and executes the corresponding code.
+We push left brackets onto the stack and, for right brackets, pop the top element to verify that the brackets match.
+The \inltex|\str_map_break:| function is used to exit the loop early when a mismatch is found.
+
+
+\subsection{Comma-Separated List}
+
+A very similar data structure is \texttt{l3clist}, which stands for ``comma-separated list''.
+Most functions provided by \texttt{l3clist} are the same as \texttt{l3seq}, except that it provides a convenient constructor that allows one to initialize a sequence with comma-separated content.
+
+\begin{latexsample}[examplelabel={ex:clist},exampletitle={Comma-Separated List}]
+\ExplSyntaxOn
+\clist_new:N \l_my_clist
+\clist_set:Nn \l_my_clist {This,is,my,list,1,2,3}
+\clist_use:Nn \l_my_clist {-} %This-is-my-list-1-2-3
+\ExplSyntaxOff
+\end{latexsample}
+
+
+\subsection{Dictionary (Property List)}
+
+\LTT{} also provides a key-value access dictionary container: \texttt{l3prop}.
+It is similar to \texttt{dict} in Python or \texttt{map} in C++.
+
+\begin{latexsample}[examplelabel={ex:prop-basic},exampletitle={Basic Property List Operations}]
+\ExplSyntaxOn
+% create new dictionary
+\prop_new:N \l_my_prop
+% clear dictionary
+\prop_clear:N \l_my_prop
+% add/update key-value pair
+\prop_put:Nnn \l_my_prop {key} {val}
+% get value given key
+\prop_item:Nn \l_my_prop {key} % val
+% get number of key-value pairs
+\prop_count:N \l_my_prop %1
+% traverse key-value pairs
+% similar functions include \prop_map_function:
+% and \prop_map_tokens:
+\prop_map_inline:Nn \l_my_prop {
+    (#1, #2)
+}
+% delete key-value pair
+\prop_remove:Nn \l_my_prop {key}
+\ExplSyntaxOff
+\end{latexsample}
+
+
+\subsubsection{Arabic Numerals to English (0--99)}
+
+The following example demonstrates how to use a property list to convert Arabic numerals to their English word representations.
+
+\begin{latexsample}[examplelabel={ex:arabic-to-eng},exampletitle={Arabic Numerals to English (0--99)}]
+\ExplSyntaxOn
+
+\prop_new:N \l_english_prop
+\prop_set_from_keyval:Nn \l_english_prop {
+  0=zero,
+  1=one,
+  2=two,
+  3=three,
+  4=four,
+  5=five,
+  6=six,
+  7=seven,
+  8=eight,
+  9=nine,
+  10=ten,
+  11=eleven,
+  12=twelve,
+  13=thirteen,
+  15=fifteen,
+  18=eighteen,
+  20=twenty,
+  30=thirty,
+  40=forty,
+  50=fifty,
+  80=eighty
+}
+
+% extra scratch variable
+\tl_new:N \l_tmpc_tl
+
+\cs_set:Npn \my_arabic_to_eng:n #1 {
+  \str_set:Nn \l_tmpa_str {#1}
+  \prop_if_in:NVTF \l_english_prop \l_tmpa_str {
+    % if the number is in the dictionary, output it directly
+    % this works for most numbers under 20
+    \exp_args:NNV \prop_item:Nn \l_english_prop \l_tmpa_str
+  } {
+    \int_compare:nNnTF {#1} < {20} {
+      % deal with teens
+      \exp_args:NNx \prop_item:Nn \l_english_prop {
+        \int_eval:n {#1 - 10}
+      }
+      teen
+    } {
+      % deal with numbers between 20-99
+      % acquire number in tens
+      \int_set:Nn \l_tmpa_int {
+        \int_div_truncate:nn {#1} {10} * 10
+      }
+      % acquire number in ones
+      \int_set:Nn \l_tmpb_int {
+        #1 - \l_tmpa_int
+      }
+      % #1 = \l_tmpa_int + \l_tmpb_int
+      \tl_set:Nx \l_tmpa_tl {\int_use:N \l_tmpa_int}
+     
+      % outputs the "-ty" word
+      \prop_if_in:NVTF \l_english_prop \l_tmpa_tl {
+        % no need to construct: get from dict directly
+        \exp_args:NNV \prop_item:Nn \l_english_prop \l_tmpa_tl
+      } {
+        % need to construct the "-ty" word
+        \tl_set:Nx \l_tmpc_tl {\tl_head:N \l_tmpa_tl}
+        \exp_args:NNV \prop_item:Nn \l_english_prop \l_tmpc_tl
+        ty
+      }
+      % no need to output second digit if it is zero
+      \int_compare:nNnF {\l_tmpb_int} = {0} {
+        % otherwise, show second digit
+        \space
+        \tl_set:Nx \l_tmpb_tl {\int_use:N \l_tmpb_int}
+        \exp_args:NNV \prop_item:Nn \l_english_prop \l_tmpb_tl
+      }
+    }
+  }
+}
+
+\par\my_arabic_to_eng:n {0} % zero
+\par\my_arabic_to_eng:n {18} % eighteen
+\par\my_arabic_to_eng:n {53} % fifty three
+\par\my_arabic_to_eng:n {85} % eighty five
+
+\ExplSyntaxOff
+\end{latexsample}
+
+\noindent In \cref{ex:arabic-to-eng}, we use \inltex|\prop_set_from_keyval:Nn| to initialize the dictionary with predefined translations.
+The \inltex|\prop_if_in:NVTF| function checks if a key exists in the property list and executes different code accordingly.
+For numbers not directly in the dictionary, we decompose them into tens and ones and construct the English representation.
+
+
+\subsection{Performance Considerations}
+
+\begin{mdframed}[backgroundcolor=blue!10,topline=false,leftline=false,rightline=false,bottomline=false]
+\textbf{Performance of item-based access.}
+A number of \LTT{} containers provide item-based access methods.
+For example, \inltex|\tl_item:Nn|, \inltex|\seq_item:Nn|, \inltex|\prop_item:Nn|, etc.
+Unlike in most programming languages, where the complexity of these methods is constant time (or in some cases, logarithmic time), these methods take \textbf{linear time} in \LTT{}.
+That is to say, the larger the container is, the longer the average access time will be.
+
+Fundamentally, \LT{} is a text-based macro language.
+There is no easy way for \LT{} scripts to access a computer's memory space directly.
+As a result, all containers are essentially constructed with text and requires further interpretation when used.
+This implies that most \LTT{} containers have extremely high time and memory consumption.
+
+If one wants to store an array of integer or floating point numbers in \LTT{}, there are two types of high performance containers that allow constant time access, namely \texttt{l3intarray} and \texttt{l3fparray}.
+More information about these containers can be found in the \LTT{} documentation \cite{l3interface}.
+\end{mdframed}
